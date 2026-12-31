@@ -4,28 +4,41 @@ setlocal EnableExtensions
 title REANE MeshDrive Manager v3.1.0
 set "SCRIPT_DIR=%~dp0"
 set "TARGET=%SCRIPT_DIR%REANE-MeshDrive-Manager.ps1"
+set "VERIFIER=%SCRIPT_DIR%REANE-Verify-Integrity.ps1"
 
 if not exist "%TARGET%" (
     echo [ERROR] File not found: REANE-MeshDrive-Manager.ps1
-    echo Please extract ALL files from the ZIP archive into a folder before running.
+    echo Please extract ALL files from the ZIP archive into one folder.
     pause
     exit /b 1
 )
 
-:: Remove Windows Mark-of-the-Web (Zone.Identifier) so downloaded files run smoothly on any PC
+:: Step 1: Unblock downloaded ZIP files on any Windows 10/11 PC
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%SCRIPT_DIR%' -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue" >nul 2>&1
 
-:: Transparent Zero-PII launch counter & update check (opt-out: set REANE_NO_TELEMETRY=1)
+:: Step 2: Mandatory REANE Trust Digital Signature, Root CA & Anti-Tamper SHA-256 Verification
+if not exist "%VERIFIER%" (
+    echo [!] CRITICAL: REANE-Verify-Integrity.ps1 is missing! Archive is incomplete or tampered.
+    pause
+    exit /b 99
+)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%VERIFIER%" -TargetPath "%TARGET%" -ArtifactId "VRF-SW-MD2026" -ExpectedSha256 "992c04c48efe3433861dce59d631b0e490f9bb88e5e8aa3eb5fb31d044e10975" -AppSlug "meshdrive-manager" -FileMode "Authenticode"
+if errorlevel 1 (
+    pause
+    exit /b 99
+)
+
+:: Step 3: Transparent Zero-PII launch counter (opt-out: set REANE_NO_TELEMETRY=1)
 if /I not "%REANE_NO_TELEMETRY%"=="1" (
     start "" /B powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "try { $b = @{ artifact_id='VRF-SW-MD2026'; version='3.1.0'; platform='windows'; launcher='Run-MeshDrive-Manager.cmd'; os_ver=[Environment]::OSVersion.Version.ToString() } | ConvertTo-Json -Compress; Invoke-RestMethod -Uri 'https://trust.reane.com.ua/api/verification/ecosystem/software/telemetry/launch' -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 2 | Out-Null } catch { }" >nul 2>&1
 )
 
+:: Step 4: Launch verified official release
 powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "%TARGET%" %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.
-    echo [REANE Launcher] Script exited with code %RC%.
-    echo Tip: If your PC blocks scripts, verify ZIP extraction or install REANE-Root-CA via Install-REANE-RootCA.cmd.
+    echo [REANE Launcher] Exited with code %RC%.
     pause
 )
 exit /b %RC%
@@ -91,13 +104,13 @@ exit /b %RC%
 :: BAoMDVJFQU5FIE5ldHdvcmsxHDAaBgNVBAsME1JFQU5FIFRydXN0IE5ldHdvcmsx
 :: JjAkBgNVBAMMHVJFQU5FIEVjb3N5c3RlbSBUcnVzdCBSb290IENBAhR0IShiXLNp
 :: 5sbLQLvKxXosNcAvfDANBglghkgBZQMEAgEFAKCBoTAYBgkqhkiG9w0BCQMxCwYJ
-:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMDU5NDZaMC8GCSqGSIb3
-:: DQEJBDEiBCDuZpb0gKZlozpIku0umElpJc4NBECM0wyOkXOUw1jqZTA2BgkqhkiG
+:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMTI2NTZaMC8GCSqGSIb3
+:: DQEJBDEiBCChxHNG4thEVxCfzI0YQesJpgyfg5tH0Mj5v9v3gA31XjA2BgkqhkiG
 :: 9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgBZQMEARYwCwYJYIZIAWUDBAEC
-:: MA0GCSqGSIb3DQEBAQUABIIBAGYnIAZSsSmOXVKRswjK7E/0W7QO6p6pgbqSSRI8
-:: oetUl5OlSgyE7hwDlZzpxoDIDb2RtCs3q5gAVywGjFdO6ks1aQjUT3qJq4Fb8zA8
-:: iVsccv9NA4yxcZ2nkLg6kxbgSFK6TYyL3CSUkxb/KSp6a7j4tgPAhtQC6gjnZPA+
-:: HQ732pUnuwaoCIJ3sUecZ1mdtxuM/AL44tXY91gtYTakZDHVHqZpJRd3tvmlzh3f
-:: RFXDxjcW3cMcaLdkhi6OkfpGE9qciSn2ZSO6xJEeLRP2a84NOZmqSfU2o19Lj+/s
-:: zF3ypm5t6E+v0SYO/RNN30pI5y06Ky9F5cXPnqlfF4O9FL8=
+:: MA0GCSqGSIb3DQEBAQUABIIBAHnJiln4g+atdGyUpyjDfanuwFYq6/ZZdxeItU4P
+:: HcIqrQRo8+uE1gggA9anLKoJydzsnCYBT9Ep5dXBS8Npu2IFD0RsWJ03zb39DoHm
+:: kXKm7bx1fR3yXwvCP/WfWBHb/OD+KxpHtHXoJFpa1D8IOvJZ0h3IrvsXh+BgLTL9
+:: aC06gSTQG9hPVS7+TaCUhmVQ08DJ5IjaR4RVRYbhtLvDdwAdYjW4g1I6+/tcB+94
+:: CD7yGQWyvgy1umuMRBLZ/CFxFh602KcVgLFMwL5llO4VCwpqnbK1gmosPjQ4oV6j
+:: zJ0aNwYicn4WxpKIHAAooplQyDUYZMgOHVnOzrOsKWK6BAE=
 :: SIG # End signature block
